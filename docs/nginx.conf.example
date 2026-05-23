@@ -1,0 +1,75 @@
+# Defuse Together — reverse-proxy example for nginx.
+#
+# Maps a public hostname (defuse.local in this example) to the Drogon
+# server running on 127.0.0.1:8080 and forwards WebSocket upgrades
+# correctly. Use this on Windows (nginx-for-windows) or any Linux box.
+#
+# Required env: nothing — defuse_server itself only listens on
+# 0.0.0.0:8080. nginx fronts it.
+
+map $http_upgrade $connection_upgrade {
+    default upgrade;
+    ''      close;
+}
+
+server {
+    listen      80;
+    listen      [::]:80;
+    server_name defuse.local;
+
+    # Optional: redirect to https if you have TLS. Keep this section as
+    # the project is in dev mode by default.
+    # return 301 https://$host$request_uri;
+
+    # Sensible upper bound on request bodies (HTTP API only carries
+    # short JSON payloads).
+    client_max_body_size 16k;
+
+    # Static + dynamic both share the upstream — Drogon serves the
+    # static `web/` directory itself.
+    location / {
+        proxy_pass         http://127.0.0.1:8080;
+        proxy_http_version 1.1;
+        proxy_set_header   Host              $host;
+        proxy_set_header   X-Real-IP         $remote_addr;
+        proxy_set_header   X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header   X-Forwarded-Proto $scheme;
+    }
+
+    # WebSocket endpoint must carry Upgrade + Connection headers.
+    location = /ws/game {
+        proxy_pass            http://127.0.0.1:8080/ws/game;
+        proxy_http_version    1.1;
+        proxy_set_header      Upgrade    $http_upgrade;
+        proxy_set_header      Connection $connection_upgrade;
+        proxy_set_header      Host       $host;
+        proxy_read_timeout    1h;   # WS sessions can be long-lived
+        proxy_send_timeout    1h;
+    }
+}
+
+# --- TLS variant (for reference) -----------------------------------------
+# server {
+#     listen      443 ssl http2;
+#     listen      [::]:443 ssl http2;
+#     server_name defuse.example.com;
+#
+#     ssl_certificate     /etc/letsencrypt/live/defuse.example.com/fullchain.pem;
+#     ssl_certificate_key /etc/letsencrypt/live/defuse.example.com/privkey.pem;
+#
+#     location / {
+#         proxy_pass         http://127.0.0.1:8080;
+#         proxy_http_version 1.1;
+#         proxy_set_header   Host              $host;
+#         proxy_set_header   X-Forwarded-Proto https;
+#     }
+#
+#     location = /ws/game {
+#         proxy_pass            http://127.0.0.1:8080/ws/game;
+#         proxy_http_version    1.1;
+#         proxy_set_header      Upgrade    $http_upgrade;
+#         proxy_set_header      Connection $connection_upgrade;
+#         proxy_read_timeout    1h;
+#         proxy_send_timeout    1h;
+#     }
+# }
