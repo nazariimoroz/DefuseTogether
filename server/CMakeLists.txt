@@ -27,6 +27,7 @@ add_executable(defuse_server
     src/controllers/session_controller.cpp
     src/controllers/game_ws_controller.cpp
     src/generators/wires_gen.cpp
+    src/game/side3_wires.cpp
 )
 
 target_include_directories(defuse_server PRIVATE src)
