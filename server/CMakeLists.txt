@@ -32,6 +32,7 @@ add_library(defuse_core STATIC
     src/controllers/session_controller.cpp
     src/controllers/game_ws_controller.cpp
     src/generators/wires_gen.cpp
+    src/generators/simon_gen.cpp
     src/game/side3_wires.cpp
 )
 
