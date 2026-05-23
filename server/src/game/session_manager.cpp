@@ -161,9 +161,24 @@ void SessionManager::tickAll() {
     namespace proto = defuse::protocol;
     for (auto& s : snap) {
         if (s->state() != SessionState::InProgress) continue;
+
+        // If a player is mid-disconnect, freeze the timer and watch the
+        // grace window instead of decrementing.
+        const int grace = s->graceSecondsLeft();
+        if (grace > 0) {
+            continue;  // still within grace; clients run their own countdown
+        }
+        if (grace == 0) {
+            s->endLost("partner_disconnected");
+            s->broadcast(proto::makeEnvelope(proto::msg::kGameLost,
+                proto::GameLost{ .reason = "partner_disconnected" }));
+            LOG_INFO << "session lost (partner_disconnected) code=" << s->code();
+            continue;
+        }
+
         const int prev = s->timerSecondsLeft();
         const int now  = s->tickTimer();
-        if (now == prev) continue;  // already at 0 or paused
+        if (now == prev) continue;  // already at 0
 
         const proto::TimerTick tick{ .seconds_left = now };
         s->broadcast(proto::makeEnvelope(proto::msg::kTimerTick, tick));

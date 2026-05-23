@@ -77,6 +77,7 @@ export type ServerMessageType =
     | "side_complete"
     | "game_won"
     | "game_lost"
+    | "partner_status"
     | "error";
 
 export interface SessionStartedPayload {
@@ -114,6 +115,12 @@ export interface GameLostPayload {
     reason: "timer_expired" | "partner_disconnected" | "fatal_mistake" | string;
 }
 
+export interface PartnerStatusPayload {
+    role: Role;
+    connected: boolean;
+    grace_seconds_left: number;
+}
+
 export interface ErrorPayload {
     code: string;
     message: string;
@@ -128,6 +135,7 @@ export interface ServerPayloads {
     side_complete: SideCompletePayload;
     game_won: GameWonPayload;
     game_lost: GameLostPayload;
+    partner_status: PartnerStatusPayload;
     error: ErrorPayload;
 }
 

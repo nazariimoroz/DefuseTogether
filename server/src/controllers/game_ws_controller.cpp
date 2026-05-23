@@ -48,6 +48,15 @@ void GameWsController::handleConnectionClosed(const WebSocketConnectionPtr& conn
     if (!ctx) return;
     if (auto session = ctx->session.lock(); session && ctx->joined) {
         session->onWebSocketClosed(ctx->role);
+        if (session->state() == game::SessionState::InProgress) {
+            // Broadcast partner_status to the other player (this one is gone).
+            proto::PartnerStatus status{
+                .role = game::toString(ctx->role),
+                .connected = false,
+                .grace_seconds_left = game::Session::kDisconnectGraceSeconds,
+            };
+            session->broadcast(proto::makeEnvelope(proto::msg::kPartnerStatus, status));
+        }
         LOG_INFO << "ws: connection closed for session=" << session->code()
                  << " role=" << game::toString(ctx->role);
     }
@@ -109,9 +118,27 @@ void GameWsController::handleNewMessage(const WebSocketConnectionPtr& conn,
             sendError(conn, "unauthorized", "could not bind token");
             return;
         }
+        const bool was_in_progress =
+            (found->session->state() == game::SessionState::InProgress);
         ctx->session = found->session;
         ctx->role    = found->role;
         ctx->joined  = true;
+
+        // If this is a reconnect into an already-running session, notify
+        // the partner and resync the rejoiner with the current state.
+        if (was_in_progress) {
+            proto::PartnerStatus status{
+                .role = game::toString(ctx->role),
+                .connected = true,
+                .grace_seconds_left = 0,
+            };
+            found->session->broadcast(
+                proto::makeEnvelope(proto::msg::kPartnerStatus, status));
+            conn->send(found->session->buildStateUpdate(ctx->role).dump());
+            LOG_INFO << "ws: reconnect code=" << found->session->code()
+                     << " role=" << game::toString(ctx->role);
+            return;
+        }
 
         // If both players are now connected, start the session.
         // tryStart() attaches the first side internally via the factory.

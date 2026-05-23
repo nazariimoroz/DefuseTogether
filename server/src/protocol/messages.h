@@ -60,6 +60,7 @@ inline constexpr const char* kTimerTick      = "timer_tick";
 inline constexpr const char* kSideComplete   = "side_complete";
 inline constexpr const char* kGameWon        = "game_won";
 inline constexpr const char* kGameLost       = "game_lost";
+inline constexpr const char* kPartnerStatus  = "partner_status";
 inline constexpr const char* kError          = "error";
 
 }  // namespace msg
@@ -168,6 +169,13 @@ struct GameLost {
     std::string reason;  // "timer_expired" | "partner_disconnected" | "fatal_mistake"
 };
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(GameLost, reason)
+
+struct PartnerStatus {
+    std::string role;          // role that disconnected / reconnected ("A" or "B")
+    bool connected;
+    int grace_seconds_left;    // 0 when connected; remaining grace window otherwise
+};
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(PartnerStatus, role, connected, grace_seconds_left)
 
 struct Error {
     std::string code;

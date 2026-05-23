@@ -347,6 +347,31 @@ B:
 
 Після цього сервер шле `state_update` з новим `partner_view` під наступну сторону.
 
+### `partner_status`
+
+Sent to the *remaining* player when their partner disconnects, and to
+the rejoining player's partner (both ways) when a player comes back.
+Hosted on the same envelope as everything else; clients can drive a
+visible countdown locally from `grace_seconds_left`.
+
+```json
+{
+    "v": 1,
+    "type": "partner_status",
+    "payload": {
+        "role": "B",
+        "connected": false,
+        "grace_seconds_left": 30
+    }
+}
+```
+
+`role` is the player whose state changed, not the recipient. If the
+session is not in progress this message is not sent. The grace window
+defaults to 30 s; the server side ends the game with
+`game_lost(reason="partner_disconnected")` if the player does not
+reconnect in time.
+
 ### `game_won` / `game_lost`
 
 ```json

@@ -38,6 +38,8 @@ const endDetail    = document.getElementById("end-detail")   as HTMLElement;
 const btnNewGame   = document.getElementById("btn-new-game") as HTMLButtonElement;
 const errorBox     = document.getElementById("error")        as HTMLElement;
 const toast        = document.getElementById("toast")        as HTMLElement;
+const disconnectOverlay   = document.getElementById("disconnect-overlay")   as HTMLElement;
+const disconnectCountdown = document.getElementById("disconnect-countdown") as HTMLElement;
 
 let toastTimer: number | null = null;
 function showToast(message: string, kind: "ok" | "error" = "ok", durationMs = 3500): void {
@@ -152,6 +154,7 @@ if (!creds) {
     ws.on("game_won", (p) => {
         unmountSide2();
         unmountSide4();
+        disconnectOverlay.hidden = true;
         ws.close();
         endTitle.textContent = "Бомбу знешкоджено!";
         endReason.textContent = `Витрачено: ${fmtTimer(p.elapsed_seconds)}`;
@@ -163,11 +166,12 @@ if (!creds) {
     ws.on("game_lost", (p) => {
         unmountSide2();
         unmountSide4();
+        disconnectOverlay.hidden = true;
         ws.close();
         endTitle.textContent = "Бомба вибухнула";
         endReason.textContent =
             p.reason === "timer_expired"      ? "Час вийшов."
-          : p.reason === "partner_disconnected" ? "Партнер відʼєднався."
+          : p.reason === "partner_disconnected" ? "Партнер відʼєднався і не повернувся вчасно."
           : `Причина: ${p.reason}`;
         endDetail.textContent = "";
         showScreen("ended");
@@ -181,6 +185,33 @@ if (!creds) {
             showToast(p.message, "error", 3000);
         } else {
             showError(`${p.code}: ${p.message}`);
+        }
+    });
+
+    let disconnectTimer: number | null = null;
+    ws.on("partner_status", (p) => {
+        if (p.connected) {
+            disconnectOverlay.hidden = true;
+            if (disconnectTimer !== null) {
+                clearInterval(disconnectTimer);
+                disconnectTimer = null;
+            }
+            showToast(`Гравець ${p.role} повернувся.`, "ok", 2500);
+        } else {
+            disconnectOverlay.hidden = false;
+            let remaining = Math.max(0, p.grace_seconds_left);
+            disconnectCountdown.textContent = String(remaining);
+            if (disconnectTimer !== null) clearInterval(disconnectTimer);
+            disconnectTimer = window.setInterval(() => {
+                remaining = Math.max(0, remaining - 1);
+                disconnectCountdown.textContent = String(remaining);
+                if (remaining === 0) {
+                    if (disconnectTimer !== null) {
+                        clearInterval(disconnectTimer);
+                        disconnectTimer = null;
+                    }
+                }
+            }, 1000);
         }
     });
 

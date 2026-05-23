@@ -60,6 +60,8 @@ bool Session::bindWebSocket(const std::string& token,
         if (slot.token == token) {
             slot.conn = conn;
             slot.connected = true;
+            slot.ever_connected = true;
+            slot.disconnected_at = {};
             return true;
         }
     }
@@ -71,6 +73,41 @@ void Session::onWebSocketClosed(Role role) {
     auto& slot = players_[static_cast<std::size_t>(role)];
     slot.conn.reset();
     slot.connected = false;
+    // Only record a disconnect timestamp if the player had been part of
+    // the session previously — fresh slots that never connected don't
+    // count as a "mid-game disconnect".
+    if (slot.ever_connected && state_ == SessionState::InProgress) {
+        slot.disconnected_at = std::chrono::steady_clock::now();
+    }
+}
+
+bool Session::isPaused() const {
+    std::lock_guard lock(mu_);
+    if (state_ != SessionState::InProgress) return false;
+    for (const auto& slot : players_) {
+        if (slot.ever_connected && !slot.connected) return true;
+    }
+    return false;
+}
+
+int Session::graceSecondsLeft() const {
+    std::lock_guard lock(mu_);
+    if (state_ != SessionState::InProgress) return -1;
+    auto oldest = std::chrono::steady_clock::time_point{};
+    bool any = false;
+    for (const auto& slot : players_) {
+        if (slot.ever_connected && !slot.connected) {
+            if (!any || slot.disconnected_at < oldest) {
+                oldest = slot.disconnected_at;
+                any = true;
+            }
+        }
+    }
+    if (!any) return -1;
+    const auto elapsed = std::chrono::duration_cast<std::chrono::seconds>(
+        std::chrono::steady_clock::now() - oldest).count();
+    const int remaining = kDisconnectGraceSeconds - static_cast<int>(elapsed);
+    return std::max(0, remaining);
 }
 
 SessionState Session::state() const {
@@ -117,12 +154,25 @@ bool Session::tryStart() {
 int Session::tickTimer() {
     std::lock_guard lock(mu_);
     if (state_ != SessionState::InProgress) return timer_seconds_left_;
+    // Pause the clock while either player is in the disconnect grace
+    // window; the manager broadcasts game_lost(partner_disconnected) if
+    // the grace expires before they come back.
+    for (const auto& slot : players_) {
+        if (slot.ever_connected && !slot.connected) return timer_seconds_left_;
+    }
     if (timer_seconds_left_ > 0) --timer_seconds_left_;
     if (timer_seconds_left_ == 0) {
         state_ = SessionState::Lost;
         active_side_obj_.reset();
     }
     return timer_seconds_left_;
+}
+
+void Session::endLost(const std::string& /*reason*/) {
+    std::lock_guard lock(mu_);
+    if (state_ != SessionState::InProgress) return;
+    state_ = SessionState::Lost;
+    active_side_obj_.reset();
 }
 
 int Session::applyTimerPenalty(int seconds) {

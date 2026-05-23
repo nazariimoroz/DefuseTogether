@@ -59,6 +59,13 @@
         <p id="error" class="error" role="alert" hidden></p>
     </main>
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+    <div id="disconnect-overlay" class="disconnect-overlay" role="alert" hidden>
+        <div class="disconnect-box">
+            <h2>Партнер відʼєднався</h2>
+            <p>Чекаємо на повернення… <span id="disconnect-countdown">--</span> с</p>
+            <p class="muted">Якщо партнер не повернеться вчасно — бомба вибухне.</p>
+        </div>
+    </div>
     <script type="module" src="/dist/game.js"></script>
 </body>
 </html>

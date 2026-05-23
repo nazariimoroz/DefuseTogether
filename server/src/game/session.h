@@ -56,6 +56,8 @@ struct PlayerSlot {
     std::string token;          // empty if slot is free
     std::weak_ptr<drogon::WebSocketConnection> conn;
     bool connected = false;
+    bool ever_connected = false;
+    std::chrono::steady_clock::time_point disconnected_at{};
 };
 
 class Session {
@@ -81,8 +83,19 @@ public:
     bool bindWebSocket(const std::string& token,
                        const std::shared_ptr<drogon::WebSocketConnection>& conn);
 
-    // Mark the connection for `role` as closed.
+    // Mark the connection for `role` as closed. Records the disconnect
+    // timestamp if both players had previously connected (i.e. mid-game).
     void onWebSocketClosed(Role role);
+
+    // True if any slot that was previously connected is currently in a
+    // grace-period waiting-for-reconnect state.
+    bool isPaused() const;
+
+    // Seconds remaining in the longest-outstanding grace window; -1 if
+    // not paused. Once this hits 0 the session must transition to Lost.
+    int graceSecondsLeft() const;
+
+    static constexpr int kDisconnectGraceSeconds = 30;
 
     // --- state ----------------------------------------------------------
     SessionState state() const;
@@ -101,6 +114,10 @@ public:
     // Apply a one-shot timer penalty in seconds (e.g. wrong wire cut).
     // Returns the new timer value. If it reaches zero, state becomes Lost.
     int applyTimerPenalty(int seconds);
+
+    // Force-end the session as Lost (e.g. grace window expired). Idempotent:
+    // calling on an already-finished session is a no-op.
+    void endLost(const std::string& /*reason*/);
 
     // --- active side ----------------------------------------------------
     void setActiveSide(std::shared_ptr<ActiveSide> side);
