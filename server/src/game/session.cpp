@@ -1,5 +1,8 @@
 #include "session.h"
 
+#include "../protocol/messages.h"
+
+#include <algorithm>
 #include <random>
 #include <stdexcept>
 #include <utility>
@@ -102,6 +105,109 @@ int Session::tickTimer() {
     if (timer_seconds_left_ > 0) --timer_seconds_left_;
     if (timer_seconds_left_ == 0) state_ = SessionState::Lost;
     return timer_seconds_left_;
+}
+
+int Session::applyTimerPenalty(int seconds) {
+    if (seconds <= 0) return timerSecondsLeft();
+    std::lock_guard lock(mu_);
+    if (state_ != SessionState::InProgress) return timer_seconds_left_;
+    timer_seconds_left_ = std::max(0, timer_seconds_left_ - seconds);
+    if (timer_seconds_left_ == 0) state_ = SessionState::Lost;
+    return timer_seconds_left_;
+}
+
+void Session::setActiveSide(std::shared_ptr<ActiveSide> side) {
+    std::lock_guard lock(mu_);
+    active_side_obj_ = std::move(side);
+    if (active_side_obj_) active_side_ = active_side_obj_->sideId();
+}
+
+std::shared_ptr<ActiveSide> Session::activeSidePtr() const {
+    std::lock_guard lock(mu_);
+    return active_side_obj_;
+}
+
+const std::vector<int>& Session::sidesCompleted() const {
+    std::lock_guard lock(mu_);
+    return sides_completed_;
+}
+
+nlohmann::json Session::buildStateUpdate(Role role) const {
+    namespace proto = defuse::protocol;
+    nlohmann::json view = nlohmann::json::object();
+    std::shared_ptr<ActiveSide> side;
+    int active_side, timer;
+    std::vector<int> completed_snap;
+    {
+        std::lock_guard lock(mu_);
+        side = active_side_obj_;
+        active_side = active_side_;
+        timer = timer_seconds_left_;
+        completed_snap = sides_completed_;
+    }
+    if (side) view = side->viewFor(role);
+    return proto::makeEnvelope(proto::msg::kStateUpdate, nlohmann::json{
+        {"active_side",        active_side},
+        {"timer_seconds_left", timer},
+        {"sides_completed",    completed_snap},
+        {"view",               view},
+    });
+}
+
+void Session::broadcastPerRoleState() const {
+    sendTo(Role::A, buildStateUpdate(Role::A));
+    sendTo(Role::B, buildStateUpdate(Role::B));
+}
+
+bool Session::dispatchClientMessage(Role role,
+                                    const std::string& type,
+                                    const nlohmann::json& payload) {
+    namespace proto = defuse::protocol;
+    std::shared_ptr<ActiveSide> side;
+    {
+        std::lock_guard lock(mu_);
+        if (state_ != SessionState::InProgress) return false;
+        side = active_side_obj_;
+    }
+    if (!side) return false;
+
+    auto outcome = side->handleMessage(role, type, payload);
+    if (!outcome) return false;
+
+    if (outcome->extra_broadcast) {
+        // Some side errors target only the originating player; the side
+        // builds a full envelope. Send it to the role that triggered the
+        // message — both for errors and any future per-role feedback.
+        sendTo(role, *outcome->extra_broadcast);
+    }
+
+    if (outcome->timer_penalty_seconds > 0) {
+        const int new_timer = applyTimerPenalty(outcome->timer_penalty_seconds);
+        broadcast(proto::makeEnvelope(proto::msg::kTimerTick,
+                                      proto::TimerTick{ .seconds_left = new_timer }));
+        if (state() == SessionState::Lost) {
+            broadcast(proto::makeEnvelope(proto::msg::kGameLost,
+                                          proto::GameLost{ .reason = "timer_expired" }));
+        }
+    }
+
+    if (outcome->changed) {
+        broadcastPerRoleState();
+    }
+
+    if (outcome->completed) {
+        {
+            std::lock_guard lock(mu_);
+            sides_completed_.push_back(active_side_);
+        }
+        // Side 3 is currently the only implemented side; subsequent
+        // progression (-> side 4) lands in Stage 8. For now emit
+        // side_complete with no next_side.
+        broadcast(proto::makeEnvelope(proto::msg::kSideComplete, nlohmann::json{
+            {"completed_side", side->sideId()},
+        }));
+    }
+    return true;
 }
 
 void Session::sendTo(Role role, const nlohmann::json& envelope) const {

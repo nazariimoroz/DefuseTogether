@@ -2,6 +2,8 @@
 
 #include "../game/session.h"
 #include "../game/session_manager.h"
+#include "../game/side3_wires.h"
+#include "../generators/wires_gen.h"
 #include "../protocol/messages.h"
 
 #include <drogon/drogon.h>
@@ -115,6 +117,11 @@ void GameWsController::handleNewMessage(const WebSocketConnectionPtr& conn,
 
         // If both players are now connected, start the session and broadcast.
         if (found->session->tryStart()) {
+            // Generate the first side (3 — wires) and attach it.
+            auto cfg = game::side3::generate();
+            auto side3 = std::make_shared<game::Side3Wires>(std::move(cfg));
+            found->session->setActiveSide(side3);
+
             proto::SessionStarted started_for_a{
                 .role               = game::toString(game::Role::A),
                 .active_side        = found->session->activeSide(),
@@ -126,16 +133,18 @@ void GameWsController::handleNewMessage(const WebSocketConnectionPtr& conn,
                 proto::makeEnvelope(proto::msg::kSessionStarted, started_for_a));
             found->session->sendTo(game::Role::B,
                 proto::makeEnvelope(proto::msg::kSessionStarted, started_for_b));
+
+            // Initial per-role state_update so each client has its side view.
+            found->session->broadcastPerRoleState();
             LOG_INFO << "ws: session_started code=" << found->session->code();
         } else {
-            // Just acknowledge the join with the current state for this player.
+            // First player to arrive: acknowledge the join so the UI can
+            // show the waiting screen with the right role + timer.
             proto::SessionStarted started{
                 .role               = game::toString(ctx->role),
                 .active_side        = found->session->activeSide(),
                 .timer_seconds_left = found->session->timerSecondsLeft(),
             };
-            // Reuse the message type — clients treat session_started as "you are in".
-            // Until both players join the second event will reach the partner.
             const auto envelope = proto::makeEnvelope(proto::msg::kSessionStarted, started);
             conn->send(envelope.dump());
         }
@@ -153,9 +162,6 @@ void GameWsController::handleNewMessage(const WebSocketConnectionPtr& conn,
         return;
     }
 
-    // Side-specific message dispatch lands in later stages; for now we
-    // acknowledge known types and reject unknown ones so the wire format
-    // stays honest.
     static const std::array kKnown = {
         proto::msg::kWireCut,    proto::msg::kSimonPress,
         proto::msg::kMazeMove,   proto::msg::kWallToggle,
@@ -171,11 +177,10 @@ void GameWsController::handleNewMessage(const WebSocketConnectionPtr& conn,
         return;
     }
 
-    // Placeholder — side handlers wired up in Stage 3+.
-    LOG_INFO << "ws: received " << msg_type
-             << " from session=" << session->code()
-             << " role=" << game::toString(ctx->role)
-             << " (no-op until side handlers land)";
+    const bool handled = session->dispatchClientMessage(ctx->role, msg_type, payload);
+    if (!handled) {
+        sendError(conn, "wrong_side", "message not applicable to the current side");
+    }
 }
 
 }  // namespace defuse::controllers

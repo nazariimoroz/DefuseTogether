@@ -10,6 +10,8 @@
 
 #pragma once
 
+#include "active_side.h"
+
 #include <drogon/WebSocketConnection.h>
 #include <nlohmann/json.hpp>
 
@@ -20,6 +22,7 @@
 #include <mutex>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace defuse::game {
 
@@ -95,9 +98,30 @@ public:
     // reaches zero, state becomes Lost.
     int tickTimer();
 
+    // Apply a one-shot timer penalty in seconds (e.g. wrong wire cut).
+    // Returns the new timer value. If it reaches zero, state becomes Lost.
+    int applyTimerPenalty(int seconds);
+
+    // --- active side ----------------------------------------------------
+    void setActiveSide(std::shared_ptr<ActiveSide> side);
+    std::shared_ptr<ActiveSide> activeSidePtr() const;
+    const std::vector<int>& sidesCompleted() const;
+
+    // Dispatch a client message to the active side and broadcast the
+    // resulting state changes. Returns true if the message was handled
+    // (false → unknown / out-of-band; caller should send an error).
+    bool dispatchClientMessage(Role role,
+                               const std::string& type,
+                               const nlohmann::json& payload);
+
+    // Build the per-role state_update envelope (active_side, timer, view).
+    nlohmann::json buildStateUpdate(Role role) const;
+
     // --- messaging ------------------------------------------------------
     void sendTo(Role role, const nlohmann::json& envelope) const;
     void broadcast(const nlohmann::json& envelope) const;
+    // Send the appropriate state_update to each player based on their role.
+    void broadcastPerRoleState() const;
 
 private:
     mutable std::mutex mu_;
@@ -107,6 +131,8 @@ private:
     int timer_seconds_left_;
     int active_side_ = 3;  // progression starts at side 3 per game design
     std::array<PlayerSlot, 2> players_{};
+    std::shared_ptr<ActiveSide> active_side_obj_;
+    std::vector<int> sides_completed_;
     std::chrono::steady_clock::time_point created_at_ = std::chrono::steady_clock::now();
 };
 
