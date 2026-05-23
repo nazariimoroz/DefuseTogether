@@ -17,7 +17,10 @@ endif()
 
 find_package(Drogon CONFIG REQUIRED)
 find_package(nlohmann_json CONFIG REQUIRED)
-find_package(SQLite3 REQUIRED)
+# vcpkg ships sqlite3 via the unofficial-sqlite3 config package,
+# exporting unofficial::sqlite3::sqlite3 (not CMake's built-in
+# SQLite::SQLite3 imported target).
+find_package(unofficial-sqlite3 CONFIG REQUIRED)
 
 # --- core library (everything except main()) ---------------------------
 # Pulled into both the server executable and the test binary so logic
@@ -37,7 +40,7 @@ target_include_directories(defuse_core PUBLIC src)
 target_link_libraries(defuse_core PUBLIC
     Drogon::Drogon
     nlohmann_json::nlohmann_json
-    SQLite::SQLite3
+    unofficial::sqlite3::sqlite3
 )
 
 # --- server executable -------------------------------------------------
