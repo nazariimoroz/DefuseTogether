@@ -1,0 +1,113 @@
+// Defuse Together — game session.
+//
+// Owns the canonical game state for one room: two players, the active bomb
+// side, the global timer. WebSocket connections are bound via shared_ptr;
+// disconnects null the binding but keep the slot so a player can rejoin
+// with the same token.
+//
+// Thread-safety: all mutating methods take the internal mutex. WebSocket
+// callbacks (from Drogon event loop threads) call into Session directly.
+
+#pragma once
+
+#include <drogon/WebSocketConnection.h>
+#include <nlohmann/json.hpp>
+
+#include <array>
+#include <chrono>
+#include <cstdint>
+#include <memory>
+#include <mutex>
+#include <optional>
+#include <string>
+
+namespace defuse::game {
+
+enum class SessionState {
+    WaitingForPlayers,
+    InProgress,
+    Won,
+    Lost,
+};
+
+enum class Role {
+    A = 0,
+    B = 1,
+};
+
+constexpr const char* toString(SessionState s) {
+    switch (s) {
+        case SessionState::WaitingForPlayers: return "waiting_for_players";
+        case SessionState::InProgress:        return "in_progress";
+        case SessionState::Won:               return "won";
+        case SessionState::Lost:              return "lost";
+    }
+    return "unknown";
+}
+
+constexpr const char* toString(Role r) {
+    return r == Role::A ? "A" : "B";
+}
+
+struct PlayerSlot {
+    std::string token;          // empty if slot is free
+    std::weak_ptr<drogon::WebSocketConnection> conn;
+    bool connected = false;
+};
+
+class Session {
+public:
+    Session(std::string id, std::string code, int timer_seconds);
+
+    // --- identity -------------------------------------------------------
+    const std::string& id() const { return id_; }
+    const std::string& code() const { return code_; }
+
+    // --- player management ----------------------------------------------
+    // Adds the first available role. Returns role + token. Throws if full.
+    struct JoinResult {
+        Role role;
+        std::string token;
+    };
+    JoinResult addPlayer();
+
+    // Look up role by token; nullopt if unknown.
+    std::optional<Role> roleForToken(const std::string& token) const;
+
+    // Bind a WS connection to a known token. Returns false if token unknown.
+    bool bindWebSocket(const std::string& token,
+                       const std::shared_ptr<drogon::WebSocketConnection>& conn);
+
+    // Mark the connection for `role` as closed.
+    void onWebSocketClosed(Role role);
+
+    // --- state ----------------------------------------------------------
+    SessionState state() const;
+    int timerSecondsLeft() const;
+    int activeSide() const;
+    bool bothPlayersConnected() const;
+
+    // Move to InProgress if both players are connected and we are still
+    // waiting. Returns true if the transition happened.
+    bool tryStart();
+
+    // Decrement the timer by one second. Returns the new value. If it
+    // reaches zero, state becomes Lost.
+    int tickTimer();
+
+    // --- messaging ------------------------------------------------------
+    void sendTo(Role role, const nlohmann::json& envelope) const;
+    void broadcast(const nlohmann::json& envelope) const;
+
+private:
+    mutable std::mutex mu_;
+    std::string id_;
+    std::string code_;
+    SessionState state_ = SessionState::WaitingForPlayers;
+    int timer_seconds_left_;
+    int active_side_ = 3;  // progression starts at side 3 per game design
+    std::array<PlayerSlot, 2> players_{};
+    std::chrono::steady_clock::time_point created_at_ = std::chrono::steady_clock::now();
+};
+
+}  // namespace defuse::game
