@@ -10,7 +10,32 @@
     <main class="landing">
         <h1>Defuse Together</h1>
         <p class="tagline">Кооперативна онлайн-гра на двох. Обидва гравці грають через браузер.</p>
-        <p class="status">Сервер працює. Створення/приєднання до сесії — Етап 2.</p>
+
+        <section class="actions">
+            <article class="card">
+                <h2>Створити кімнату</h2>
+                <p class="muted">Ти будеш гравцем A. Поділись кодом з партнером.</p>
+                <button id="btn-create" type="button">Створити гру</button>
+            </article>
+
+            <article class="card">
+                <h2>Приєднатися</h2>
+                <p class="muted">Ти будеш гравцем B. Введи 4-значний код від A.</p>
+                <form id="form-join" autocomplete="off">
+                    <input id="input-code"
+                           name="code"
+                           placeholder="ABCD"
+                           maxlength="4"
+                           required
+                           inputmode="latin"
+                           autocapitalize="characters"
+                           spellcheck="false" />
+                    <button type="submit">Приєднатися</button>
+                </form>
+            </article>
+        </section>
+
+        <p id="error" class="error" role="alert" hidden></p>
     </main>
     <script type="module" src="/dist/main.js"></script>
 </body>
