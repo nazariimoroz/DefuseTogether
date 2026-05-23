@@ -118,7 +118,10 @@ int Session::tickTimer() {
     std::lock_guard lock(mu_);
     if (state_ != SessionState::InProgress) return timer_seconds_left_;
     if (timer_seconds_left_ > 0) --timer_seconds_left_;
-    if (timer_seconds_left_ == 0) state_ = SessionState::Lost;
+    if (timer_seconds_left_ == 0) {
+        state_ = SessionState::Lost;
+        active_side_obj_.reset();
+    }
     return timer_seconds_left_;
 }
 
@@ -127,7 +130,10 @@ int Session::applyTimerPenalty(int seconds) {
     std::lock_guard lock(mu_);
     if (state_ != SessionState::InProgress) return timer_seconds_left_;
     timer_seconds_left_ = std::max(0, timer_seconds_left_ - seconds);
-    if (timer_seconds_left_ == 0) state_ = SessionState::Lost;
+    if (timer_seconds_left_ == 0) {
+        state_ = SessionState::Lost;
+        active_side_obj_.reset();
+    }
     return timer_seconds_left_;
 }
 
