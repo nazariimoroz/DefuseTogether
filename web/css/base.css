@@ -1,0 +1,43 @@
+:root {
+    color-scheme: dark;
+    --bg: #0f1115;
+    --fg: #e6e6e6;
+    --accent: #f1683a;
+    --muted: #9aa0a6;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+    margin: 0;
+    padding: 0;
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--fg);
+    font-family: ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
+}
+
+.landing {
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 4rem 2rem;
+    text-align: center;
+}
+
+.landing h1 {
+    font-size: 3rem;
+    margin: 0 0 1rem;
+    letter-spacing: -0.02em;
+    color: var(--accent);
+}
+
+.landing .tagline {
+    font-size: 1.125rem;
+    color: var(--fg);
+    margin: 0 0 2rem;
+}
+
+.landing .status {
+    font-size: 0.95rem;
+    color: var(--muted);
+}
