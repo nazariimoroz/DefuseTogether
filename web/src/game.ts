@@ -31,11 +31,13 @@ const hud = {
     status: document.getElementById("hud-status") as HTMLElement,
 };
 
-const bigCode      = document.getElementById("big-code")    as HTMLElement;
-const endTitle     = document.getElementById("end-title")   as HTMLElement;
-const endReason    = document.getElementById("end-reason")  as HTMLElement;
-const errorBox     = document.getElementById("error")       as HTMLElement;
-const toast        = document.getElementById("toast")       as HTMLElement;
+const bigCode      = document.getElementById("big-code")     as HTMLElement;
+const endTitle     = document.getElementById("end-title")    as HTMLElement;
+const endReason    = document.getElementById("end-reason")   as HTMLElement;
+const endDetail    = document.getElementById("end-detail")   as HTMLElement;
+const btnNewGame   = document.getElementById("btn-new-game") as HTMLButtonElement;
+const errorBox     = document.getElementById("error")        as HTMLElement;
+const toast        = document.getElementById("toast")        as HTMLElement;
 
 let toastTimer: number | null = null;
 function showToast(message: string, kind: "ok" | "error" = "ok", durationMs = 3500): void {
@@ -150,8 +152,10 @@ if (!creds) {
     ws.on("game_won", (p) => {
         unmountSide2();
         unmountSide4();
+        ws.close();
         endTitle.textContent = "Бомбу знешкоджено!";
-        endReason.textContent = `Час, який залишився після завершення: ${fmtTimer(p.elapsed_seconds)}`;
+        endReason.textContent = `Витрачено: ${fmtTimer(p.elapsed_seconds)}`;
+        endDetail.textContent = "";
         showScreen("ended");
         clearCredentials();
     });
@@ -159,10 +163,13 @@ if (!creds) {
     ws.on("game_lost", (p) => {
         unmountSide2();
         unmountSide4();
+        ws.close();
         endTitle.textContent = "Бомба вибухнула";
-        endReason.textContent = p.reason === "timer_expired"
-            ? "Час вийшов."
-            : `Причина: ${p.reason}`;
+        endReason.textContent =
+            p.reason === "timer_expired"      ? "Час вийшов."
+          : p.reason === "partner_disconnected" ? "Партнер відʼєднався."
+          : `Причина: ${p.reason}`;
+        endDetail.textContent = "";
         showScreen("ended");
         clearCredentials();
     });
@@ -186,6 +193,11 @@ if (!creds) {
 
     showScreen("waiting");
 }
+
+btnNewGame?.addEventListener("click", () => {
+    clearCredentials();
+    window.location.assign("/");
+});
 
 function isSide3View(v: unknown): v is Side3View {
     return typeof v === "object" && v !== null
