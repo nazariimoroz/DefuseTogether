@@ -198,6 +198,18 @@ void GameWsController::handleNewMessage(const WebSocketConnectionPtr& conn,
         return;
     }
 
+    // side_select is informational under the fixed-progression model
+    // (the server, not the client, decides which side is active).
+    // clue_inspect / date_submit target the detective side, which was
+    // dropped from this build. Treat all three as silent no-ops so we
+    // don't surface a "wrong_side" error for messages that simply have
+    // no handler.
+    if (msg_type == proto::msg::kSideSelect
+        || msg_type == proto::msg::kClueInspect
+        || msg_type == proto::msg::kDateSubmit) {
+        return;
+    }
+
     const bool handled = session->dispatchClientMessage(ctx->role, msg_type, payload);
     if (!handled) {
         sendError(conn, "wrong_side", "message not applicable to the current side");
