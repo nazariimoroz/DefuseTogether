@@ -21,6 +21,7 @@ find_package(SQLite3 REQUIRED)
 
 add_executable(defuse_server
     src/main.cpp
+    src/db/database.cpp
 )
 
 target_include_directories(defuse_server PRIVATE src)

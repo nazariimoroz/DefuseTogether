@@ -3,6 +3,8 @@
 #include <filesystem>
 #include <iostream>
 
+#include "db/database.h"
+
 namespace {
 
 std::filesystem::path resolveWebRoot() {
@@ -31,6 +33,29 @@ std::filesystem::path resolveWebRoot() {
 int main() {
     const auto webRoot = resolveWebRoot();
     std::cout << "[defuse] serving static files from: " << webRoot << '\n';
+
+    // Resolve schema.sql relative to the executable / cwd, similar to webRoot.
+    namespace fs = std::filesystem;
+    fs::path schema;
+    for (const auto& candidate : {
+             fs::current_path() / "server" / "src" / "db" / "schema.sql",
+             fs::current_path() / ".." / "server" / "src" / "db" / "schema.sql",
+             fs::current_path() / ".." / ".." / "server" / "src" / "db" / "schema.sql",
+             fs::current_path() / ".." / ".." / ".." / "server" / "src" / "db" / "schema.sql",
+         }) {
+        std::error_code ec;
+        if (fs::exists(candidate, ec)) {
+            schema = fs::canonical(candidate, ec);
+            break;
+        }
+    }
+    if (schema.empty()) {
+        std::cerr << "[defuse] could not locate schema.sql\n";
+        return 1;
+    }
+    const auto dbPath = fs::current_path() / "defuse.db";
+    std::cout << "[defuse] sqlite db: " << dbPath << " (schema: " << schema << ")\n";
+    defuse::db::Database::initInstance(dbPath, schema);
 
     auto& app = drogon::app();
     app.setLogLevel(trantor::Logger::kInfo)
