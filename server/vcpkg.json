@@ -6,6 +6,10 @@
   "dependencies": [
     "drogon",
     "nlohmann-json",
-    "sqlite3"
+    "sqlite3",
+    {
+      "name": "catch2",
+      "version>=": "3.0.0"
+    }
   ]
 }

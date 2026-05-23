@@ -19,8 +19,10 @@ find_package(Drogon CONFIG REQUIRED)
 find_package(nlohmann_json CONFIG REQUIRED)
 find_package(SQLite3 REQUIRED)
 
-add_executable(defuse_server
-    src/main.cpp
+# --- core library (everything except main()) ---------------------------
+# Pulled into both the server executable and the test binary so logic
+# code can be unit-tested without re-linking the whole tree.
+add_library(defuse_core STATIC
     src/db/database.cpp
     src/game/session.cpp
     src/game/session_manager.cpp
@@ -30,14 +32,41 @@ add_executable(defuse_server
     src/game/side3_wires.cpp
 )
 
-target_include_directories(defuse_server PRIVATE src)
+target_include_directories(defuse_core PUBLIC src)
 
-target_link_libraries(defuse_server PRIVATE
+target_link_libraries(defuse_core PUBLIC
     Drogon::Drogon
     nlohmann_json::nlohmann_json
     SQLite::SQLite3
 )
 
+# --- server executable -------------------------------------------------
+add_executable(defuse_server
+    src/main.cpp
+)
+
+target_link_libraries(defuse_server PRIVATE defuse_core)
+
 set_target_properties(defuse_server PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
 )
+
+# --- tests -------------------------------------------------------------
+option(DEFUSE_BUILD_TESTS "Build defuse_tests binary (requires Catch2)" ON)
+if(DEFUSE_BUILD_TESTS)
+    find_package(Catch2 3 CONFIG REQUIRED)
+    enable_testing()
+    add_executable(defuse_tests
+        tests/test_main.cpp
+        tests/protocol_test.cpp
+        tests/wires_test.cpp
+        tests/side3_test.cpp
+        tests/session_test.cpp
+    )
+    target_link_libraries(defuse_tests PRIVATE defuse_core Catch2::Catch2WithMain)
+    set_target_properties(defuse_tests PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
+    )
+    include(Catch)
+    catch_discover_tests(defuse_tests)
+endif()
