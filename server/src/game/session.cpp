@@ -3,6 +3,8 @@
 #include "side_factory.h"
 #include "../protocol/messages.h"
 
+#include <drogon/drogon.h>
+
 #include <algorithm>
 #include <random>
 #include <stdexcept>
@@ -305,9 +307,13 @@ bool Session::dispatchClientMessage(Role role,
         if (game_over) {
             broadcast(proto::makeEnvelope(proto::msg::kGameWon,
                                           proto::GameWon{ .elapsed_seconds = elapsed }));
+            LOG_INFO << "session won code=" << code_
+                     << " elapsed=" << elapsed << "s";
         } else {
             // Send the freshly-attached side's view to each player.
             broadcastPerRoleState();
+            LOG_INFO << "session advance code=" << code_
+                     << " " << completed_id << " -> " << next_id;
         }
     }
     return true;
