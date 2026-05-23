@@ -32,6 +32,19 @@ const bigCode      = document.getElementById("big-code")    as HTMLElement;
 const endTitle     = document.getElementById("end-title")   as HTMLElement;
 const endReason    = document.getElementById("end-reason")  as HTMLElement;
 const errorBox     = document.getElementById("error")       as HTMLElement;
+const toast        = document.getElementById("toast")       as HTMLElement;
+
+let toastTimer: number | null = null;
+function showToast(message: string, kind: "ok" | "error" = "ok", durationMs = 3500): void {
+    toast.textContent = message;
+    toast.setAttribute("data-kind", kind);
+    toast.hidden = false;
+    if (toastTimer !== null) clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(() => {
+        toast.hidden = true;
+        toastTimer = null;
+    }, durationMs);
+}
 
 type Screen = keyof typeof screens;
 
@@ -105,6 +118,10 @@ if (!creds) {
     });
 
     ws.on("side_complete", (p) => {
+        const msg = p.next_side !== undefined
+            ? `Сторону ${p.completed_side} знешкоджено! Далі — сторона ${p.next_side}.`
+            : `Сторону ${p.completed_side} знешкоджено!`;
+        showToast(msg, "ok", 4500);
         if (p.next_side !== undefined) {
             hud.side.textContent = String(p.next_side);
         }
@@ -135,7 +152,13 @@ if (!creds) {
     });
 
     ws.on("error", (p) => {
-        showError(`${p.code}: ${p.message}`);
+        // For transient gameplay errors (wrong wire input etc.) prefer a
+        // toast over the persistent error box at the bottom of the page.
+        if (p.code === "invalid_input" || p.code === "wrong_side" || p.code === "not_your_turn") {
+            showToast(p.message, "error", 3000);
+        } else {
+            showError(`${p.code}: ${p.message}`);
+        }
     });
 
     ws.connect();
