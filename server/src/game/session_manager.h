@@ -51,6 +51,11 @@ public:
     };
     std::optional<ByTokenResult> findByToken(const std::string& token) const;
 
+    // Drive timers for every in-progress session: decrement by 1s, broadcast
+    // timer_tick, and on expiry broadcast game_lost(reason="timer_expired").
+    // Called from the Drogon event loop every second.
+    void tickAll();
+
 private:
     SessionManager() = default;
 

@@ -1,6 +1,7 @@
 #include "session_manager.h"
 
 #include "../db/database.h"
+#include "../protocol/messages.h"
 
 #include <drogon/drogon.h>
 
@@ -9,6 +10,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <variant>
+#include <vector>
 
 namespace defuse::game {
 
@@ -143,6 +145,33 @@ SessionManager::findByToken(const std::string& token) const {
     auto role_it = token_role_.find(token);
     if (role_it == token_role_.end()) return std::nullopt;
     return ByTokenResult{session, role_it->second};
+}
+
+void SessionManager::tickAll() {
+    // Snapshot to avoid holding the manager lock while broadcasting.
+    std::vector<std::shared_ptr<Session>> snap;
+    {
+        std::lock_guard lock(mu_);
+        snap.reserve(by_code_.size());
+        for (auto& [code, s] : by_code_) snap.push_back(s);
+    }
+
+    namespace proto = defuse::protocol;
+    for (auto& s : snap) {
+        if (s->state() != SessionState::InProgress) continue;
+        const int prev = s->timerSecondsLeft();
+        const int now  = s->tickTimer();
+        if (now == prev) continue;  // already at 0 or paused
+
+        const proto::TimerTick tick{ .seconds_left = now };
+        s->broadcast(proto::makeEnvelope(proto::msg::kTimerTick, tick));
+
+        if (s->state() == SessionState::Lost) {
+            const proto::GameLost lost{ .reason = "timer_expired" };
+            s->broadcast(proto::makeEnvelope(proto::msg::kGameLost, lost));
+            LOG_INFO << "session lost (timer_expired) code=" << s->code();
+        }
+    }
 }
 
 }  // namespace defuse::game

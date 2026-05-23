@@ -4,6 +4,7 @@
 #include <iostream>
 
 #include "db/database.h"
+#include "game/session_manager.h"
 
 namespace {
 
@@ -64,6 +65,16 @@ int main() {
         .setHomePage("index.html")
         .setUploadPath("/tmp")
         .setThreadNum(0);  // 0 = std::thread::hardware_concurrency()
+
+    // Once the event loop is up, run a 1-second tick that drives every
+    // in-progress session's timer and broadcasts timer_tick / game_lost.
+    app.getLoop()->runEvery(1.0, [] {
+        try {
+            defuse::game::SessionManager::instance().tickAll();
+        } catch (const std::exception& e) {
+            LOG_ERROR << "tickAll threw: " << e.what();
+        }
+    });
 
     std::cout << "[defuse] listening on http://0.0.0.0:8080\n";
     app.run();
