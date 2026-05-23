@@ -2,8 +2,6 @@
 
 #include "../game/session.h"
 #include "../game/session_manager.h"
-#include "../game/side3_wires.h"
-#include "../generators/wires_gen.h"
 #include "../protocol/messages.h"
 
 #include <drogon/drogon.h>
@@ -115,13 +113,9 @@ void GameWsController::handleNewMessage(const WebSocketConnectionPtr& conn,
         ctx->role    = found->role;
         ctx->joined  = true;
 
-        // If both players are now connected, start the session and broadcast.
+        // If both players are now connected, start the session.
+        // tryStart() attaches the first side internally via the factory.
         if (found->session->tryStart()) {
-            // Generate the first side (3 — wires) and attach it.
-            auto cfg = game::side3::generate();
-            auto side3 = std::make_shared<game::Side3Wires>(std::move(cfg));
-            found->session->setActiveSide(side3);
-
             proto::SessionStarted started_for_a{
                 .role               = game::toString(game::Role::A),
                 .active_side        = found->session->activeSide(),

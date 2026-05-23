@@ -39,6 +39,7 @@ add_library(defuse_core STATIC
     src/game/side1_simon.cpp
     src/game/side2_maze.cpp
     src/game/side4_quantum.cpp
+    src/game/side_factory.cpp
 )
 
 target_include_directories(defuse_core PUBLIC src)

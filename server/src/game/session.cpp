@@ -1,5 +1,6 @@
 #include "session.h"
 
+#include "side_factory.h"
 #include "../protocol/messages.h"
 
 #include <algorithm>
@@ -29,6 +30,7 @@ std::string randomToken() {
 Session::Session(std::string id, std::string code, int timer_seconds)
     : id_(std::move(id)),
       code_(std::move(code)),
+      initial_timer_seconds_(timer_seconds),
       timer_seconds_left_(timer_seconds) {}
 
 Session::JoinResult Session::addPlayer() {
@@ -92,10 +94,23 @@ bool Session::bothPlayersConnected() const {
 }
 
 bool Session::tryStart() {
-    std::lock_guard lock(mu_);
-    if (state_ != SessionState::WaitingForPlayers) return false;
-    if (!(players_[0].connected && players_[1].connected)) return false;
-    state_ = SessionState::InProgress;
+    std::shared_ptr<ActiveSide> first;
+    int first_id = 0;
+    {
+        std::lock_guard lock(mu_);
+        if (state_ != SessionState::WaitingForPlayers) return false;
+        if (!(players_[0].connected && players_[1].connected)) return false;
+        state_ = SessionState::InProgress;
+        progression_index_ = 0;
+        first_id = sideProgression().front();
+        active_side_ = first_id;
+    }
+    // Build the first side outside the lock — factory may take time.
+    first = createSide(first_id);
+    {
+        std::lock_guard lock(mu_);
+        active_side_obj_ = std::move(first);
+    }
     return true;
 }
 
@@ -196,16 +211,48 @@ bool Session::dispatchClientMessage(Role role,
     }
 
     if (outcome->completed) {
+        int completed_id = 0;
+        int next_id = 0;
+        std::shared_ptr<ActiveSide> next_side;
+        bool game_over = false;
+        int elapsed = 0;
         {
             std::lock_guard lock(mu_);
+            completed_id = active_side_;
             sides_completed_.push_back(active_side_);
+            ++progression_index_;
+            if (progression_index_ < sideProgression().size()) {
+                next_id = sideProgression()[progression_index_];
+                active_side_ = next_id;
+            } else {
+                state_ = SessionState::Won;
+                game_over = true;
+                elapsed = initial_timer_seconds_ - timer_seconds_left_;
+            }
         }
-        // Side 3 is currently the only implemented side; subsequent
-        // progression (-> side 4) lands in Stage 8. For now emit
-        // side_complete with no next_side.
-        broadcast(proto::makeEnvelope(proto::msg::kSideComplete, nlohmann::json{
-            {"completed_side", side->sideId()},
-        }));
+        if (next_id != 0) {
+            // Build the next side outside the lock and swap it in.
+            next_side = createSide(next_id);
+            {
+                std::lock_guard lock(mu_);
+                active_side_obj_ = std::move(next_side);
+            }
+        } else {
+            std::lock_guard lock(mu_);
+            active_side_obj_.reset();
+        }
+
+        nlohmann::json sc{{"completed_side", completed_id}};
+        if (next_id != 0) sc["next_side"] = next_id;
+        broadcast(proto::makeEnvelope(proto::msg::kSideComplete, sc));
+
+        if (game_over) {
+            broadcast(proto::makeEnvelope(proto::msg::kGameWon,
+                                          proto::GameWon{ .elapsed_seconds = elapsed }));
+        } else {
+            // Send the freshly-attached side's view to each player.
+            broadcastPerRoleState();
+        }
     }
     return true;
 }

@@ -128,8 +128,10 @@ private:
     std::string id_;
     std::string code_;
     SessionState state_ = SessionState::WaitingForPlayers;
+    int initial_timer_seconds_;
     int timer_seconds_left_;
     int active_side_ = 3;  // progression starts at side 3 per game design
+    std::size_t progression_index_ = 0;
     std::array<PlayerSlot, 2> players_{};
     std::shared_ptr<ActiveSide> active_side_obj_;
     std::vector<int> sides_completed_;
