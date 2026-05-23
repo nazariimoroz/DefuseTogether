@@ -1,0 +1,61 @@
+.side1 {
+    max-width: 540px;
+    margin: 0 auto;
+    text-align: center;
+}
+
+.side1 h2 {
+    margin: 0 0 0.5rem;
+}
+
+.side1-status {
+    color: var(--muted);
+    font-family: ui-monospace, "JetBrains Mono", Consolas, monospace;
+    font-size: 0.95rem;
+    margin: 0 0 1.5rem;
+}
+
+.simon-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+    padding: 1rem;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    aspect-ratio: 1 / 1;
+}
+
+.simon-btn {
+    --btn-color: #888;
+    all: unset;
+    border-radius: 16px;
+    background:
+        radial-gradient(circle at 30% 25%, rgba(255,255,255,0.18), transparent 55%),
+        var(--btn-color);
+    cursor: pointer;
+    transition: transform 80ms ease-out, box-shadow 120ms, filter 120ms;
+    filter: brightness(0.6) saturate(0.85);
+    border: 2px solid rgba(0, 0, 0, 0.4);
+}
+
+.simon-btn:hover:not(:disabled) {
+    filter: brightness(0.85) saturate(1);
+    transform: scale(1.02);
+}
+
+.simon-btn:active:not(:disabled) {
+    transform: scale(0.96);
+}
+
+.simon-btn:disabled {
+    cursor: not-allowed;
+}
+
+.simon-btn.simon-flash {
+    filter: brightness(1.4) saturate(1.2);
+    box-shadow:
+        0 0 24px var(--btn-color),
+        0 0 60px var(--btn-color);
+    transform: scale(1.03);
+}

@@ -11,6 +11,7 @@ import {
     type WSStatus,
 } from "./ws-client.js";
 import { renderSide3, type Side3View } from "./sides/side3.js";
+import { renderSide1, type Side1View } from "./sides/side1.js";
 
 const screens = {
     waiting: document.getElementById("screen-waiting") as HTMLElement,
@@ -130,6 +131,8 @@ if (!creds) {
     function renderActiveSide(side: number, view: unknown): void {
         if (side === 3 && isSide3View(view)) {
             renderSide3(view, sideHost, ws);
+        } else if (side === 1 && isSide1View(view)) {
+            renderSide1(view, sideHost, ws);
         } else {
             sideHost.innerHTML = `<p class="muted">Сторону ${side} ще не реалізовано.</p>`;
         }
@@ -176,6 +179,13 @@ function isSide3View(v: unknown): v is Side3View {
         && (v as { side?: unknown }).side === 3
         && ((v as { role_in_side?: unknown }).role_in_side === "cutter"
             || (v as { role_in_side?: unknown }).role_in_side === "manual");
+}
+
+function isSide1View(v: unknown): v is Side1View {
+    return typeof v === "object" && v !== null
+        && (v as { side?: unknown }).side === 1
+        && Array.isArray((v as { buttons?: unknown }).buttons)
+        && Array.isArray((v as { sequence_to_show?: unknown }).sequence_to_show);
 }
 
 export {};
