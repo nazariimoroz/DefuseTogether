@@ -24,6 +24,7 @@ add_executable(defuse_server
     src/db/database.cpp
     src/game/session.cpp
     src/game/session_manager.cpp
+    src/controllers/session_controller.cpp
 )
 
 target_include_directories(defuse_server PRIVATE src)
