@@ -34,6 +34,7 @@ add_library(defuse_core STATIC
     src/generators/wires_gen.cpp
     src/generators/simon_gen.cpp
     src/generators/maze_gen.cpp
+    src/generators/quantum_gen.cpp
     src/game/side3_wires.cpp
     src/game/side1_simon.cpp
     src/game/side2_maze.cpp
