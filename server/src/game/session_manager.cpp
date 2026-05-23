@@ -52,6 +52,8 @@ std::string SessionManager::generateId() {
 }
 
 void SessionManager::persistNewSession(const Session& s) {
+    // Allow unit tests / early bootstrap to run without a Database.
+    if (!db::Database::isInitialized()) return;
     try {
         auto& db = db::Database::instance();
         const std::string created = std::to_string(db.now());

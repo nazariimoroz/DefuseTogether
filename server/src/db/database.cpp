@@ -48,6 +48,10 @@ Database& Database::instance() {
     return *g_instance;
 }
 
+bool Database::isInitialized() noexcept {
+    return g_instance != nullptr;
+}
+
 void Database::initInstance(const std::filesystem::path& db_path,
                             const std::filesystem::path& schema_sql_path) {
     g_instance = std::make_unique<Database>(db_path, schema_sql_path);

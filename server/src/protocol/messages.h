@@ -3,7 +3,7 @@
 //
 // Conventions:
 //   - All payload structs use snake_case fields matching the JSON wire format.
-//   - Each struct defines NLOHMANN_DEFINE_TYPE_INTRUSIVE so it round-trips
+//   - Each struct defines NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE so it round-trips
 //     to/from nlohmann::json without an external mapping table.
 //   - Optional fields use std::optional<T>; absent → not emitted.
 //   - Discriminator is the outer Envelope::type string; parsers switch on it.
@@ -34,7 +34,7 @@ struct Envelope {
     std::string type;
     nlohmann::json payload = nlohmann::json::object();
 };
-NLOHMANN_DEFINE_TYPE_INTRUSIVE(Envelope, v, type, payload)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Envelope, v, type, payload)
 
 // ---------------------------------------------------------------------------
 // Message-type string constants
@@ -72,22 +72,22 @@ struct JoinSession {
     std::string session_id;
     std::string player_token;
 };
-NLOHMANN_DEFINE_TYPE_INTRUSIVE(JoinSession, session_id, player_token)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(JoinSession, session_id, player_token)
 
 struct WireCut {
     int wire_index;
 };
-NLOHMANN_DEFINE_TYPE_INTRUSIVE(WireCut, wire_index)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(WireCut, wire_index)
 
 struct SimonPress {
     int button_index;
 };
-NLOHMANN_DEFINE_TYPE_INTRUSIVE(SimonPress, button_index)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(SimonPress, button_index)
 
 struct MazeMove {
     std::string direction;  // "up" | "down" | "left" | "right"
 };
-NLOHMANN_DEFINE_TYPE_INTRUSIVE(MazeMove, direction)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(MazeMove, direction)
 
 struct WallToggle {
     // intentionally empty
@@ -98,19 +98,19 @@ inline void from_json(const nlohmann::json&, WallToggle&)   {}
 struct ClueInspect {
     std::string clue_id;
 };
-NLOHMANN_DEFINE_TYPE_INTRUSIVE(ClueInspect, clue_id)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(ClueInspect, clue_id)
 
 struct DateSubmit {
     int day;
     int month;
     int year;
 };
-NLOHMANN_DEFINE_TYPE_INTRUSIVE(DateSubmit, day, month, year)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(DateSubmit, day, month, year)
 
 struct SideSelect {
     int side_id;
 };
-NLOHMANN_DEFINE_TYPE_INTRUSIVE(SideSelect, side_id)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(SideSelect, side_id)
 
 // ---------------------------------------------------------------------------
 // Server -> Client payloads
@@ -121,7 +121,7 @@ struct SessionStarted {
     int active_side;
     int timer_seconds_left;
 };
-NLOHMANN_DEFINE_TYPE_INTRUSIVE(SessionStarted, role, active_side, timer_seconds_left)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(SessionStarted, role, active_side, timer_seconds_left)
 
 struct StateUpdate {
     int active_side;
@@ -129,18 +129,18 @@ struct StateUpdate {
     std::vector<int> sides_completed;
     nlohmann::json view;  // role/side-specific blob — shape is documented per side
 };
-NLOHMANN_DEFINE_TYPE_INTRUSIVE(StateUpdate, active_side, timer_seconds_left, sides_completed, view)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(StateUpdate, active_side, timer_seconds_left, sides_completed, view)
 
 struct PartnerView {
     int active_side;
     nlohmann::json view;
 };
-NLOHMANN_DEFINE_TYPE_INTRUSIVE(PartnerView, active_side, view)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(PartnerView, active_side, view)
 
 struct TimerTick {
     int seconds_left;
 };
-NLOHMANN_DEFINE_TYPE_INTRUSIVE(TimerTick, seconds_left)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(TimerTick, seconds_left)
 
 struct SideComplete {
     int completed_side;
@@ -162,12 +162,12 @@ inline void from_json(const nlohmann::json& j, SideComplete& m) {
 struct GameWon {
     int elapsed_seconds;
 };
-NLOHMANN_DEFINE_TYPE_INTRUSIVE(GameWon, elapsed_seconds)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(GameWon, elapsed_seconds)
 
 struct GameLost {
     std::string reason;  // "timer_expired" | "partner_disconnected" | "fatal_mistake"
 };
-NLOHMANN_DEFINE_TYPE_INTRUSIVE(GameLost, reason)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(GameLost, reason)
 
 struct Error {
     std::string code;

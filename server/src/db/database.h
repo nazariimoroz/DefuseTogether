@@ -37,6 +37,7 @@ public:
     // Process-wide singleton, initialized by initInstance() and used by
     // the rest of the server.
     static Database& instance();
+    static bool isInitialized() noexcept;
     static void initInstance(const std::filesystem::path& db_path,
                              const std::filesystem::path& schema_sql_path);
 
