@@ -1,0 +1,74 @@
+.game {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 1.5rem 2rem;
+}
+
+.hud {
+    display: grid;
+    grid-template-columns: repeat(5, auto) 1fr;
+    align-items: center;
+    gap: 1.25rem;
+    padding: 1rem 1.25rem;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    margin-bottom: 2rem;
+}
+
+.hud-block { display: flex; flex-direction: column; min-width: 64px; }
+.hud-block .label {
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+}
+.hud-block .hud-value {
+    font-size: 1.4rem;
+    font-weight: 700;
+    font-family: ui-monospace, "JetBrains Mono", Consolas, monospace;
+}
+
+.hud-timer .hud-value { color: var(--accent); }
+.hud-status { justify-self: end; }
+
+.status-pill {
+    font-size: 0.85rem !important;
+    font-weight: 600;
+    background: var(--border);
+    color: var(--fg);
+    padding: 0.25rem 0.75rem;
+    border-radius: 999px;
+}
+.status-pill[data-state="open"]          { background: #1e6b3a; color: #d8f5e3; }
+.status-pill[data-state="connecting"]    { background: #6b5e1e; color: #f5ecd8; }
+.status-pill[data-state="reconnecting"]  { background: #6b5e1e; color: #f5ecd8; }
+.status-pill[data-state="closed"]        { background: #6b1e1e; color: #f5d8d8; }
+
+.screen { padding: 2rem 0; text-align: center; }
+.screen.hidden { display: none; }
+.screen h1 { margin: 0 0 0.5rem; font-size: 2rem; }
+
+.big-code {
+    margin: 1.5rem auto;
+    font-family: ui-monospace, "JetBrains Mono", Consolas, monospace;
+    font-size: 5rem;
+    letter-spacing: 0.4em;
+    color: var(--accent);
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.5rem 2rem;
+    display: inline-block;
+}
+
+.link-button {
+    display: inline-block;
+    background: var(--accent);
+    color: #111;
+    text-decoration: none;
+    padding: 0.6rem 1.2rem;
+    border-radius: 8px;
+    font-weight: 600;
+}
+.link-button:hover { background: var(--accent-hover); }

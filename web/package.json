@@ -4,8 +4,8 @@
   "private": true,
   "description": "Defuse Together — browser client (TypeScript)",
   "scripts": {
-    "build": "esbuild src/main.ts --bundle --outfile=dist/main.js --format=esm --target=es2022 --sourcemap",
-    "watch": "esbuild src/main.ts --bundle --outfile=dist/main.js --format=esm --target=es2022 --sourcemap --watch",
+    "build": "esbuild src/main.ts src/game.ts --bundle --outdir=dist --format=esm --target=es2022 --sourcemap",
+    "watch": "esbuild src/main.ts src/game.ts --bundle --outdir=dist --format=esm --target=es2022 --sourcemap --watch",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
