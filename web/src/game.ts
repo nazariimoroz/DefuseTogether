@@ -10,12 +10,15 @@ import {
     defaultWsUrl,
     type WSStatus,
 } from "./ws-client.js";
+import { renderSide3, type Side3View } from "./sides/side3.js";
 
 const screens = {
     waiting: document.getElementById("screen-waiting") as HTMLElement,
     playing: document.getElementById("screen-playing") as HTMLElement,
     ended:   document.getElementById("screen-ended")   as HTMLElement,
 };
+
+const sideHost = document.getElementById("side-host") as HTMLElement;
 
 const hud = {
     code:   document.getElementById("hud-code")   as HTMLElement,
@@ -26,7 +29,6 @@ const hud = {
 };
 
 const bigCode      = document.getElementById("big-code")    as HTMLElement;
-const playingSide  = document.getElementById("playing-side") as HTMLElement;
 const endTitle     = document.getElementById("end-title")   as HTMLElement;
 const endReason    = document.getElementById("end-reason")  as HTMLElement;
 const errorBox     = document.getElementById("error")       as HTMLElement;
@@ -81,8 +83,8 @@ if (!creds) {
         hud.role.textContent = p.role;
         hud.side.textContent = String(p.active_side);
         hud.timer.textContent = fmtTimer(p.timer_seconds_left);
-        playingSide.textContent = String(p.active_side);
-        showScreen("playing");
+        // For the first player to arrive, we keep showing the waiting screen
+        // until state_update arrives with a side view to render.
     });
 
     ws.on("timer_tick", (p) => {
@@ -92,14 +94,29 @@ if (!creds) {
     ws.on("state_update", (p) => {
         hud.side.textContent = String(p.active_side);
         hud.timer.textContent = fmtTimer(p.timer_seconds_left);
+        renderActiveSide(p.active_side, p.view);
+        showScreen("playing");
+    });
+
+    ws.on("partner_view", (p) => {
+        hud.side.textContent = String(p.active_side);
+        renderActiveSide(p.active_side, p.view);
+        showScreen("playing");
     });
 
     ws.on("side_complete", (p) => {
         if (p.next_side !== undefined) {
             hud.side.textContent = String(p.next_side);
-            playingSide.textContent = String(p.next_side);
         }
     });
+
+    function renderActiveSide(side: number, view: unknown): void {
+        if (side === 3 && isSide3View(view)) {
+            renderSide3(view, sideHost, ws);
+        } else {
+            sideHost.innerHTML = `<p class="muted">Сторону ${side} ще не реалізовано.</p>`;
+        }
+    }
 
     ws.on("game_won", (p) => {
         endTitle.textContent = "Бомбу знешкоджено!";
@@ -129,6 +146,13 @@ if (!creds) {
     });
 
     showScreen("waiting");
+}
+
+function isSide3View(v: unknown): v is Side3View {
+    return typeof v === "object" && v !== null
+        && (v as { side?: unknown }).side === 3
+        && ((v as { role_in_side?: unknown }).role_in_side === "cutter"
+            || (v as { role_in_side?: unknown }).role_in_side === "manual");
 }
 
 export {};
